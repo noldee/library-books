@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: superlibrary-api
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_USERNAME
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: SERVER_FORWARD_HEADERS_STRATEGY
+        value: NATIVE
+      - key: FRONTEND_URL
+        value: https://superlibrary.online
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM
+        value: notificaciones@superlibrary.online
+      - key: GUTENBERG_ALLOWED_IDS
+        sync: false
