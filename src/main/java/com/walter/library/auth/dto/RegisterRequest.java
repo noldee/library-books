@@ -12,10 +12,11 @@ public record RegisterRequest(
 
     @NotBlank(message = "El correo es obligatorio")
     @Email(message = "Correo inválido")
+    @Size(max = 150)
     String email,
 
     @NotBlank(message = "La contraseña es obligatoria")
-    @Size(min = 8, message = "Mínimo 8 caracteres")
+    @Size(min = 8, max = 72, message = "Usa entre 8 y 72 caracteres")
     String password
 
 ) {}
