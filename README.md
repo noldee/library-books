@@ -63,6 +63,34 @@ COMMIT;
 
 Vuelve a iniciar sesión para usar los endpoints administrativos.
 
+## Swagger UI y OpenAPI
+
+Inicia el backend con el perfil de desarrollo desde el directorio de `pom.xml`.
+
+```bash
+./mvnw -Dspring-boot.run.profiles=dev spring-boot:run
+```
+
+Con el botón Run de VS Code, añade `SPRING_PROFILES_ACTIVE=dev` al archivo `.env` local y reinicia. Usa este perfil solo con una base de desarrollo. Permite cookies HTTP y actualizaciones del esquema por Hibernate. Las peticiones de Swagger pueden modificar datos y enviar correos.
+
+| Recurso | Dirección local |
+| --- | --- |
+| Explorador interactivo | [Swagger UI](http://localhost:8080/swagger-ui/index.html) |
+| Contrato para importar en Bruno o Postman | [JSON](http://localhost:8080/v3/api-docs) · [YAML](http://localhost:8080/v3/api-docs.yaml) |
+| Comprobación sin iniciar sesión | [Estado de PostgreSQL](http://localhost:8080/api/v1/health) |
+
+Si cambiaste `PORT`, sustituye 8080. El perfil predeterminado desactiva la documentación. Un 401 en la raíz `/` es normal. Si Swagger devuelve 401, comprueba que el log de inicio indique `dev`.
+
+### Primera prueba en Swagger UI
+
+1. Abre **Estado → GET /api/v1/health → Try it out → Execute**. Espera un 200 con `{"status":"UP"}`.
+2. En **Autenticación**, usa `POST /api/v1/auth/register` con tu nombre, correo y una contraseña de prueba. La respuesta 202 indica que se aceptó la solicitud. Para verificar la cuenta, envía el token del enlace recibido a `POST /api/v1/auth/verify-email` como `{"token":"valor-del-enlace"}`.
+3. Ejecuta `POST /api/v1/auth/login` con `email` y `password`. Copia solo `accessToken` en **Authorize → JWT**, sin escribir `Bearer`. Evita compartir capturas que muestren el token.
+4. En **Catálogo**, prueba `GET /api/v1/catalog/search` con `q=Quijote`, `provider=open-library` y `field=title`. La primera página es 0. Para pedir un préstamo como lector, usa el proveedor del JSON (`OPEN_LIBRARY` o `GUTENDEX`) y el `externalId` del resultado.
+5. Para renovar o cerrar la sesión, ejecuta `GET /api/v1/auth/csrf` en el mismo navegador. Pega el valor de `token` en el campo `X-XSRF-TOKEN` de `POST /api/v1/auth/refresh` o `POST /api/v1/auth/logout`. El navegador envía las cookies. Tras renovar, reemplaza el JWT en **Authorize**. Tras cerrar sesión, borra también el JWT de Swagger.
+
+Un 401 en una ruta privada indica que falta una sesión válida. Para un 403, comprueba el rol requerido o el token CSRF. En los errores 400 revisa `detail` y, si aparece, `fields`.
+
 ## API REST
 
 Base `/api/v1`. Los cuerpos son JSON salvo la respuesta de lectura, que es texto UTF-8. Las fechas usan ISO 8601, por ejemplo `2027-01-15T18:00:00Z`. Las listas admiten `page` desde 0 y `size` entre 1 y 100. Los errores de validación y del dominio se devuelven como `application/problem+json`.

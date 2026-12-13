@@ -19,6 +19,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.web.csrf.CsrfToken;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -35,12 +37,14 @@ class AuthController {
         this.secure = secure;
     }
 
+    @Operation(summary = "Obtener el token CSRF para renovar o cerrar sesión", tags = "Autenticación")
     @GetMapping("/csrf")
-    Map<String, String> csrf(CsrfToken token, HttpServletResponse response) {
+    Map<String, String> csrf(@Parameter(hidden = true) CsrfToken token, HttpServletResponse response) {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         return Map.of("token", token.getToken(), "headerName", token.getHeaderName());
     }
 
+    @Operation(summary = "Registrar una cuenta de lector y solicitar la verificación", tags = "Autenticación")
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.ACCEPTED)
     void register(@Valid @RequestBody RegisterRequest payload, HttpServletRequest request) {
@@ -48,14 +52,16 @@ class AuthController {
         auth.register(payload);
     }
 
+    @Operation(summary = "Iniciar sesión y recibir el JWT y la cookie de renovación", tags = "Autenticación")
     @PostMapping("/login")
     Access login(@Valid @RequestBody Credentials payload, HttpServletRequest request, HttpServletResponse response) {
         limitAccount("login", payload.email(), request, 10);
         return session(auth.login(payload.email(), payload.password()), response);
     }
 
+    @Operation(summary = "Rotar la cookie de sesión y emitir otro JWT", tags = "Autenticación")
     @PostMapping("/refresh")
-    Access refresh(@CookieValue(value = COOKIE, required = false) String cookie, HttpServletRequest request,
+    Access refresh(@Parameter(hidden = true) @CookieValue(value = COOKIE, required = false) String cookie, HttpServletRequest request,
                    HttpServletResponse response) {
         limits.check("refresh-ip", request.getRemoteAddr(), 120);
         var session = auth.refresh(cookie);
@@ -66,13 +72,15 @@ class AuthController {
         return session(session, response);
     }
 
+    @Operation(summary = "Cerrar sesión y eliminar la cookie", tags = "Autenticación")
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void logout(@CookieValue(value = COOKIE, required = false) String cookie, HttpServletResponse response) {
+    void logout(@Parameter(hidden = true) @CookieValue(value = COOKIE, required = false) String cookie, HttpServletResponse response) {
         auth.logout(cookie);
         setCookie(response, "", Duration.ZERO);
     }
 
+    @Operation(summary = "Verificar el correo con el token del enlace", tags = "Autenticación")
     @PostMapping("/verify-email")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void verify(@Valid @RequestBody Link payload, HttpServletRequest request) {
@@ -80,6 +88,7 @@ class AuthController {
         auth.verify(payload.token());
     }
 
+    @Operation(summary = "Solicitar otro enlace de verificación", tags = "Autenticación")
     @PostMapping("/resend-verification")
     @ResponseStatus(HttpStatus.ACCEPTED)
     void resendVerification(@Valid @RequestBody EmailAddress payload, HttpServletRequest request) {
@@ -87,6 +96,7 @@ class AuthController {
         auth.requestAccountToken(payload.email(), "VERIFY");
     }
 
+    @Operation(summary = "Solicitar un enlace de recuperación", tags = "Autenticación")
     @PostMapping("/forgot-password")
     @ResponseStatus(HttpStatus.ACCEPTED)
     void forgot(@Valid @RequestBody EmailAddress payload, HttpServletRequest request) {
@@ -94,6 +104,7 @@ class AuthController {
         auth.requestAccountToken(payload.email(), "RESET");
     }
 
+    @Operation(summary = "Establecer una contraseña con el token de recuperación", tags = "Autenticación")
     @PostMapping("/reset-password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void reset(@Valid @RequestBody Reset payload, HttpServletRequest request) {

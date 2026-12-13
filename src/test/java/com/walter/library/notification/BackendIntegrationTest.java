@@ -78,6 +78,13 @@ class BackendIntegrationTest {
     }
 
     @Test
+    void docsArePrivateByDefault() throws Exception {
+        for (String path : List.of("/swagger-ui/index.html", "/v3/api-docs")) {
+            assertEquals(401, mvc.perform(get(path)).andReturn().getResponse().getStatus());
+        }
+    }
+
+    @Test
     void verifiesAccountsRotatesSessionsAndResetsPasswords() throws Exception {
         String email = email();
         assertEquals(202, call(post(BASE + "/auth/register"), null,

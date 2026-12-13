@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -60,7 +61,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http, JdbcClient jdbc, UrlBasedCorsConfigurationSource cors,
+    SecurityFilterChain security(HttpSecurity http, Environment environment, JdbcClient jdbc, UrlBasedCorsConfigurationSource cors,
                                  @Value("${library.secure-cookies}") boolean secure) throws Exception {
         var csrf = new CookieCsrfTokenRepository();
         csrf.setCookieCustomizer(cookie -> cookie.httpOnly(true).secure(secure).sameSite("Strict").path(AUTH));
@@ -71,15 +72,21 @@ public class SecurityConfig {
             .csrf(config -> config.csrfTokenRepository(csrf)
                 .requireCsrfProtectionMatcher(request -> "POST".equals(request.getMethod())
                     && List.of(AUTH + "refresh", AUTH + "logout").contains(request.getRequestURI().substring(request.getContextPath().length()))))
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.GET, AUTH + "csrf", "/api/v1/health").permitAll()
-                .requestMatchers(HttpMethod.POST, AUTH + "register", AUTH + "login", AUTH + "refresh",
-                    AUTH + "logout", AUTH + "verify-email", AUTH + "resend-verification", AUTH + "forgot-password", AUTH + "reset-password")
-                .permitAll()
-                .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                .requestMatchers("/api/v1/loans/**", "/api/v1/reservations/**", "/api/v1/conversations/**")
-                .hasRole("READER")
-                .anyRequest().authenticated())
+            .authorizeHttpRequests(auth -> {
+                if (environment.matchesProfiles("dev")) {
+                    auth.requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**",
+                        "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml").permitAll();
+                }
+                auth
+                    .requestMatchers(HttpMethod.GET, AUTH + "csrf", "/api/v1/health").permitAll()
+                    .requestMatchers(HttpMethod.POST, AUTH + "register", AUTH + "login", AUTH + "refresh",
+                        AUTH + "logout", AUTH + "verify-email", AUTH + "resend-verification", AUTH + "forgot-password", AUTH + "reset-password")
+                    .permitAll()
+                    .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                    .requestMatchers("/api/v1/loans/**", "/api/v1/reservations/**", "/api/v1/conversations/**")
+                    .hasRole("READER")
+                    .anyRequest().authenticated();
+            })
             .oauth2ResourceServer(server -> server.jwt(jwt -> jwt.jwtAuthenticationConverter(token -> {
                 long user;
                 UUID session;
