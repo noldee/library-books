@@ -35,8 +35,8 @@ class NotificationDelivery {
         this.cipher = cipher;
         this.json = json;
         this.endpoint = endpoint;
-        this.apiKey = apiKey;
-        this.sender = sender;
+        this.apiKey = apiKey.strip();
+        this.sender = sender.strip();
     }
 
     void deliver() {
@@ -80,6 +80,7 @@ class NotificationDelivery {
             String payload = json.writeValueAsString(Map.of("from", sender, "to", List.of(item.email()),
                 "subject", item.subject(), "html", cipher.open(item.body())));
             var request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(6))
+                .header("User-Agent", "SuperLibrary/1.0")
                 .header("Authorization", "Bearer " + apiKey).header("Content-Type", "application/json")
                 .header("Idempotency-Key", "superlibrary/" + item.key())
                 .POST(HttpRequest.BodyPublishers.ofString(payload)).build();

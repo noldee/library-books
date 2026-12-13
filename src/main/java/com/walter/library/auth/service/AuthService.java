@@ -48,11 +48,13 @@ public class AuthService {
     @Transactional
     public void register(RegisterRequest request) {
         validatePassword(request.password());
-        jdbc.sql("""
+        var created = jdbc.sql("""
             INSERT INTO users (name,email,password,role,enabled,email_verified,created_at,updated_at)
             VALUES (?,?,?,'READER',true,false,now(),now()) ON CONFLICT DO NOTHING RETURNING id
             """).params(request.name().strip(), email(request.email()), passwords.encode(request.password()))
-            .query(Long.class).optional().ifPresent(user -> issueAccountToken(user, "VERIFY", 86400));
+            .query(Long.class).optional();
+        created.ifPresentOrElse(user -> issueAccountToken(user, "VERIFY", lifetime("VERIFY")),
+            () -> requestAccountToken(request.email(), "VERIFY"));
     }
 
     @Transactional
@@ -119,7 +121,7 @@ public class AuthService {
             .param(user).update();
         if (updated == 1) {
             outbox.enqueue(user, null, "WELCOME", "welcome:" + user, "Te damos la bienvenida a SuperLibrary",
-                "Tu correo está verificado. Ya puedes explorar el catálogo y solicitar préstamos.", "/catalog");
+                "Tu correo está verificado. Ya puedes explorar el catálogo y solicitar préstamos.", "/user");
         }
     }
 
@@ -128,7 +130,7 @@ public class AuthService {
         String condition = "VERIFY".equals(purpose) ? " AND NOT email_verified" : "";
         jdbc.sql("SELECT id FROM users WHERE lower(email)=? AND enabled" + condition + " FOR UPDATE")
             .param(email(email)).query(Long.class).optional().ifPresent(user -> {
-                // Keep a previously issued link usable for one minute after a repeated request.
+                // Avoid replacing a fresh token while the delivery worker is picking it up.
                 if (jdbc.sql("""
                     SELECT EXISTS(SELECT 1 FROM account_tokens
                         WHERE user_id=? AND purpose=? AND expires_at > now() + (? * interval '1 second'))
@@ -136,6 +138,10 @@ public class AuthService {
                     return;
                 }
                 jdbc.sql("DELETE FROM account_tokens WHERE user_id=? AND purpose=?").params(user, purpose).update();
+                jdbc.sql("""
+                    UPDATE notifications SET status='FAILED',body=NULL
+                    WHERE user_id=? AND type=? AND status='PENDING'
+                    """).params(user, purpose).update();
                 issueAccountToken(user, purpose, lifetime(purpose));
             });
     }

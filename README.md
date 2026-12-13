@@ -45,7 +45,7 @@ Para conservar usuarios de la versión inicial, haz una copia de seguridad y pru
 
 ### Correo y primer administrador
 
-Configura la API key de Resend en `RESEND_API_KEY` y verifica el dominio de envío para usar `notificaciones@superlibrary.online`. Sin la API key, los correos quedan en la cola de PostgreSQL. Los enlaces de cuenta apuntan a `FRONTEND_URL/verify-email#token=...` y `FRONTEND_URL/reset-password#token=...`. El futuro cliente debe leer el fragmento y enviar el token en el cuerpo de la solicitud correspondiente. Para probar sin interfaz puedes copiar el token desde un correo que recibas y usar curl o Bruno.
+Configura la API key de Resend en `RESEND_API_KEY` y verifica el dominio de envío para usar `notificaciones@superlibrary.online`. Sin clave o remitente, el registro, el reenvío y la recuperación responden 503. Las demás notificaciones esperan en la cola. Los enlaces de cuenta apuntan a `FRONTEND_URL/verify-email#token=...` y `FRONTEND_URL/reset-password#token=...`. El futuro cliente debe leer el fragmento y enviar el token en el cuerpo de la solicitud correspondiente. Para probar sin interfaz puedes copiar el token desde un correo que recibas y usar curl o Bruno.
 
 El registro siempre asigna `READER`. Para crear el primer administrador, registra y verifica una cuenta de uso administrativo y ejecuta esta consulta como operador autorizado de PostgreSQL. Sustituye el correo de ejemplo.
 
@@ -157,3 +157,18 @@ El registro requiere una dirección de Gmail. SuperLibrary comprueba el acceso a
 | `PATCH /api/v1/admin/loans/{id}/cancel` | Retira el acceso al préstamo y libera el cupo de forma definitiva |
 
 Las confirmaciones y recordatorios dependen del proceso de tareas programadas y la clave de Resend. Un proceso suspendido no puede garantizar entrega exactamente 24 horas antes del vencimiento. El servidor comprueba el acceso al solicitar cada texto.
+
+## Diagnóstico de verificación
+
+En desarrollo usa `FRONTEND_URL=http://localhost:4200` y arranca el perfil dev. Configura `RESEND_API_KEY` y `RESEND_FROM` solo en Spring Boot. Reinicia al cambiar las variables. El trabajo programado recoge mensajes cada 30 segundos. Repetir el registro conserva la contraseña y puede reemitir el enlace de una cuenta pendiente después de un minuto.
+
+Consulta los últimos intentos en la base del backend sustituyendo el correo de ejemplo. Evita compartir claves, enlaces o cuerpos de mensajes.
+
+```sql
+SELECT u.enabled, u.email_verified, n.type, n.status, n.retry_count, n.created_at, n.sent_at
+FROM users u LEFT JOIN notifications n ON n.user_id=u.id AND n.type IN ('VERIFY','RESET')
+WHERE lower(u.email)=lower('cuenta@example.com')
+ORDER BY n.created_at DESC LIMIT 6;
+```
+
+PENDING indica espera o reintento. FAILED puede indicar rechazo, vencimiento o sustitución del enlace. Consulta los logs de Spring y el panel de Resend. SENT indica aceptación del proveedor. Revisa la entrega en Resend y el spam de Gmail.
