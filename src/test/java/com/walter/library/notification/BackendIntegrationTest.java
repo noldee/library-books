@@ -99,6 +99,24 @@ class BackendIntegrationTest {
     }
 
     @Test
+    void repeatedSignupRequeuesVerificationWithoutChangingPassword() throws Exception {
+        String email = email();
+        var signup = post(BASE + "/auth/register");
+        assertEquals(202, call(signup, null, Map.of("name","Lector","email",email,"password",PASSWORD)).getStatus());
+        jdbc.sql("""
+            UPDATE account_tokens SET expires_at=now()+interval '20 hours'
+            WHERE user_id=(SELECT id FROM users WHERE email=?)
+            """).param(email).update();
+        assertEquals(202, call(post(BASE + "/auth/register"), null,
+            Map.of("name","Otro","email",email,"password","Other-pass-2026")).getStatus());
+        assertEquals(1, jdbc.sql("""
+            SELECT count(*) FROM notifications n JOIN users u ON u.id=n.user_id
+            WHERE u.email=? AND n.status='PENDING' AND n.type='VERIFY'
+            """).param(email).query(Integer.class).single());
+        login(email, PASSWORD);
+    }
+
+    @Test
     void portalRequiresGmail() throws Exception {
         assertEquals(400, call(post(BASE + "/auth/register"), null, Map.of(
             "name", "Lector", "email", "test@example.org", "password", PASSWORD)).getStatus());

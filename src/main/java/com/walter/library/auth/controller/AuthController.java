@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 
+import com.walter.library.common.ApiError;
 import com.walter.library.auth.dto.RegisterRequest;
 import com.walter.library.auth.service.AuthService;
 import com.walter.library.auth.service.RateLimiter;
@@ -29,7 +30,11 @@ class AuthController {
     private final RateLimiter limits;
     private final boolean secure;
 
-    AuthController(AuthService auth, RateLimiter limits, @Value("${library.secure-cookies}") boolean secure) {
+    private final boolean mailConfigured;
+
+    AuthController(AuthService auth, RateLimiter limits, @Value("${library.secure-cookies}") boolean secure,
+                   @Value("${library.resend-key}") String key, @Value("${library.resend-from}") String sender) {
+        this.mailConfigured = !key.isBlank() && !sender.isBlank();
         this.auth = auth;
         this.limits = limits;
         this.secure = secure;
@@ -44,6 +49,7 @@ class AuthController {
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.ACCEPTED)
     void register(@Valid @RequestBody RegisterRequest payload, HttpServletRequest request) {
+        requireMail();
         limits.check("register-ip", request.getRemoteAddr(), 10);
         auth.register(payload);
     }
@@ -83,6 +89,7 @@ class AuthController {
     @PostMapping("/resend-verification")
     @ResponseStatus(HttpStatus.ACCEPTED)
     void resendVerification(@Valid @RequestBody EmailAddress payload, HttpServletRequest request) {
+        requireMail();
         limitAccount("verify-resend", payload.email(), request, 4);
         auth.requestAccountToken(payload.email(), "VERIFY");
     }
@@ -90,6 +97,7 @@ class AuthController {
     @PostMapping("/forgot-password")
     @ResponseStatus(HttpStatus.ACCEPTED)
     void forgot(@Valid @RequestBody EmailAddress payload, HttpServletRequest request) {
+        requireMail();
         limitAccount("forgot", payload.email(), request, 4);
         auth.requestAccountToken(payload.email(), "RESET");
     }
@@ -99,6 +107,13 @@ class AuthController {
     void reset(@Valid @RequestBody Reset payload, HttpServletRequest request) {
         limits.check("reset-ip", request.getRemoteAddr(), 20);
         auth.reset(payload.token(), payload.password());
+    }
+
+    private void requireMail() {
+        if (!mailConfigured) {
+            throw new ApiError(HttpStatus.SERVICE_UNAVAILABLE,
+                "El servicio de correo no está configurado. Contacta con la biblioteca.");
+        }
     }
 
     private void limitAccount(String action, String email, HttpServletRequest request, int maximum) {
