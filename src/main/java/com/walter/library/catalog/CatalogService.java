@@ -55,7 +55,7 @@ public class CatalogService {
 
     public Pages<CatalogBook> search(Provider provider, String query, String field, int page, int size) {
         int offset = Pages.offset(page, size);
-        if (query.isBlank() || query.length() > 150 || !List.of("all", "title", "author", "isbn").contains(field)) {
+        if ((provider == Provider.OPEN_LIBRARY && query.isBlank()) || query.length() > 150 || !List.of("all", "title", "author", "isbn").contains(field)) {
             throw ApiError.badRequest("Indica una búsqueda válida por título, autor o ISBN");
         }
         if (field.equals("isbn")) {
@@ -82,7 +82,11 @@ public class CatalogService {
         int count = 0;
         List<CatalogBook> books = new ArrayList<>();
         for (int providerPage = first; providerPage <= last; providerPage++) {
-            URI uri = UriComponentsBuilder.fromUri(gutendex).path("/books/")
+            var search = UriComponentsBuilder.fromUri(gutendex).path("/books/");
+            if (!usPublicDomain && !allowedIds.isEmpty() && allowedIds.size() <= 100) {
+                search.queryParam("ids", String.join(",", allowedIds));
+            }
+            URI uri = search
                 .queryParam("search", "{query}").queryParam("page", providerPage + 1)
                 .encode().buildAndExpand(query).toUri();
             JsonNode result = get(uri, true);

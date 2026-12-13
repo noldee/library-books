@@ -24,6 +24,14 @@ class ConversationController {
         this.conversations = conversations;
     }
 
+    record Bonus(@NotBlank @Size(max = 4000) String content, boolean email) {}
+
+    @PostMapping("/admin/users/{id}/bonus")
+    @ResponseStatus(HttpStatus.CREATED)
+    Conversation bonus(JwtAuthenticationToken admin, @PathVariable long id, @Valid @RequestBody Bonus body) {
+        return conversations.bonus(userId(admin), id, body.content(), body.email());
+    }
+
     @PostMapping("/conversations")
     @ResponseStatus(HttpStatus.CREATED)
     Conversation open(JwtAuthenticationToken reader, @Valid @RequestBody NewConversation body) {

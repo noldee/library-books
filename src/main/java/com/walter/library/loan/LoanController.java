@@ -39,7 +39,8 @@ class LoanController {
     @ResponseStatus(HttpStatus.CREATED)
     Loan open(JwtAuthenticationToken user, @Valid @RequestBody Reference body) {
         long reader = userId(user);
-        return loans.open(reader, reader, catalog.detail(body.provider(), body.externalId()), null);
+        return loans.open(reader, reader, catalog.detail(body.provider(), body.externalId()),
+            body.dueDate() == null ? null : new Dates(null, body.dueDate()));
     }
 
     @GetMapping("/me")
@@ -84,7 +85,7 @@ class LoanController {
         return requests.request(reader, id, body.reason(), catalog.detail(body.provider(), body.externalId()));
     }
 
-    record Reference(@NotNull Provider provider, @NotBlank @Size(max = 40) String externalId) {}
+    record Reference(@NotNull Provider provider, @NotBlank @Size(max = 40) String externalId, Instant dueDate) {}
     record Reason(@NotBlank @Size(max = 1000) String reason) {}
     record Change(@NotNull Provider provider, @NotBlank @Size(max = 40) String externalId,
                   @NotBlank @Size(max = 1000) String reason) {}

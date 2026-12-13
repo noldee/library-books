@@ -247,7 +247,7 @@ public class LoanService {
 
     private void notifyLoan(Loan loan, String type, String subject) {
         outbox.enqueue(loan.userId(), loan.id(), type, type + ":" + loan.id(), subject,
-            subject + ": " + loan.title() + ".", "/loans/" + loan.id());
+            subject + ": " + loan.title() + "." + ("LOAN_APPROVED".equals(type) ? " Vence " + loan.dueDate() + "." : ""), "/loans/" + loan.id());
     }
 
     private static void requireReadable(Loan loan) {

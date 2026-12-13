@@ -76,6 +76,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, AUTH + "register", AUTH + "login", AUTH + "refresh",
                     AUTH + "logout", AUTH + "verify-email", AUTH + "resend-verification", AUTH + "forgot-password", AUTH + "reset-password")
                 .permitAll()
+                .requestMatchers("/api/v1/catalog/**").hasAnyRole("READER", "ADMIN")
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/loans/**", "/api/v1/reservations/**", "/api/v1/conversations/**")
                 .hasRole("READER")
@@ -90,7 +91,7 @@ public class SecurityConfig {
                     throw new OAuth2AuthenticationException("invalid_token");
                 }
                 String role = jdbc.sql("""
-                    SELECT u.role FROM users u JOIN auth_sessions s ON u.id=s.user_id
+                    SELECT CASE WHEN u.email_verified THEN u.role ELSE 'UNVERIFIED' END FROM users u JOIN auth_sessions s ON u.id=s.user_id
                     WHERE u.id=? AND u.enabled AND s.id=? AND s.revoked_at IS NULL AND s.expires_at>now()
                     """).params(user, session).query(String.class).optional()
                     .orElseThrow(() -> new OAuth2AuthenticationException("invalid_token"));

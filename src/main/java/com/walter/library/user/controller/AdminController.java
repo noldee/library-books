@@ -17,9 +17,17 @@ import static com.walter.library.security.SecurityConfig.userId;
 @RequestMapping("/api/v1")
 class AdminController {
     private final AdminService admin;
+    private final org.springframework.jdbc.core.simple.JdbcClient jdbc;
 
-    AdminController(AdminService admin) {
+    AdminController(AdminService admin, org.springframework.jdbc.core.simple.JdbcClient jdbc) {
         this.admin = admin;
+        this.jdbc = jdbc;
+    }
+
+    @GetMapping("/me")
+    Map<String, Object> profile(JwtAuthenticationToken actor) {
+        return jdbc.sql("SELECT id, name, email, role, email_verified AS verified FROM users WHERE id=?")
+            .param(userId(actor)).query().singleRow();
     }
 
     @GetMapping("/health")

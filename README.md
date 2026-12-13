@@ -143,3 +143,17 @@ Con PostgreSQL temporal configurado mediante las tres variables de base, ejecuta
 Para construir y ejecutar el contenedor de producción de forma local, usa `docker build -t superlibrary .` y configura las variables de entorno apuntando a un PostgreSQL accesible desde el contenedor.
 
 En Render, crea el servicio Docker desde `render.yaml`, carga los secretos y configura el dominio `api.superlibrary.online`. Copia el registro DNS que Render indique en Namecheap. Configura el frontend en `https://superlibrary.online` para que las cookies sean del mismo sitio. Los jobs de Spring se ejecutan mientras la instancia está activa. El endpoint de lectura valida las fechas en cada solicitud, con independencia del scheduler.
+
+## Portal de lectores y administración
+
+El registro requiere una dirección de Gmail. SuperLibrary comprueba el acceso al buzón mediante el enlace de verificación. Las cuentas sin verificar no pueden consultar el catálogo ni pedir préstamos. Las cuentas existentes conservan su correo.
+
+| Método y ruta | Uso |
+| --- | --- |
+| `GET /api/v1/me` | Identidad, rol y campo `verified` del usuario de la sesión |
+| `GET /api/v1/catalog/search?provider=gutendex&q=` | Explorar el catálogo. Con una lista de hasta 100 identificadores autorizados, la consulta se limita a ellos cuando el permiso general está desactivado |
+| `POST /api/v1/loans` | Para iniciar hoy, enviar `provider`, `externalId` y `dueDate` en ISO 8601 con zona. Omitir la fecha conserva el flujo de aprobación anterior |
+| `POST /api/v1/admin/users/{id}/bonus` | Crea una conversación con el lector verificado. Recibe `content` y el booleano `email` para añadir una copia a la cola de Resend |
+| `PATCH /api/v1/admin/loans/{id}/cancel` | Retira el acceso al préstamo y libera el cupo de forma definitiva |
+
+Las confirmaciones y recordatorios dependen del proceso de tareas programadas y la clave de Resend. Un proceso suspendido no puede garantizar entrega exactamente 24 horas antes del vencimiento. El servidor comprueba el acceso al solicitar cada texto.

@@ -25,6 +25,22 @@ class Conversations {
     }
 
     @Transactional
+    Conversation bonus(long admin, long reader, String content, boolean email) {
+        Conversation thread = jdbc.sql("""
+            INSERT INTO conversations(user_id,subject)
+            SELECT id,'Un mensaje de tu biblioteca' FROM users
+            WHERE id=? AND enabled AND email_verified AND role='READER' RETURNING *
+            """).param(reader).query(Conversations::conversation).optional().orElseThrow(ApiError::missing);
+        Message message = insertMessage(thread.id(), admin, content.strip());
+        audit.record(admin, "BONUS_SENT", thread.id());
+        if (email) {
+            outbox.enqueue(reader, null, "BONUS", "bonus:" + message.id(), thread.subject(),
+                content.strip(), "/conversations/" + thread.id());
+        }
+        return thread;
+    }
+
+    @Transactional
     Conversation open(long reader, String subject, String content) {
         Conversation conversation = jdbc.sql("INSERT INTO conversations(user_id,subject) VALUES (?,?) RETURNING *")
             .params(reader, subject.strip()).query(Conversations::conversation).single();

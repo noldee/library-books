@@ -18,6 +18,8 @@ import java.util.stream.IntStream;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import com.walter.library.catalog.CatalogService;
+import com.walter.library.catalog.CatalogBook;
+import com.walter.library.catalog.Provider;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -75,6 +77,31 @@ class BackendIntegrationTest {
     @AfterAll
     static void stopExternal() {
         EXTERNAL.stop(0);
+    }
+
+    @Test
+    void datedLoanAndBonusAreScopedToTheReader() throws Exception {
+        String reader = account("READER").access();
+        String admin = account("ADMIN").access();
+        long user = body(call(get(BASE + "/me"), reader, null)).path("id").asLong();
+        String path = BASE + "/admin/users/" + user + "/bonus";
+        var bonus = Map.of("content", "Buen trabajo", "email", true);
+        assertEquals(403, call(post(path), reader, bonus).getStatus());
+        assertEquals(201, call(post(path), admin, bonus).getStatus());
+        assertEquals(1, body(call(get(BASE + "/conversations"), reader, null)).path("items").size());
+        doReturn(new CatalogBook(Provider.GUTENDEX, "1", null, "Lectura de prueba", "Autor",
+            null, null, null, true)).when(catalog).detail(Provider.GUTENDEX, "1");
+        var response = call(post(BASE + "/loans"), reader, Map.of("provider", "GUTENDEX",
+            "externalId", "1", "dueDate", Instant.now().plus(7, ChronoUnit.DAYS).toString()));
+        assertEquals(201, response.getStatus());
+        assertEquals("ACTIVE", body(response).path("status").asText());
+        assertEquals(1, notificationCount(body(response).path("id").asLong(), "LOAN_APPROVED"));
+    }
+
+    @Test
+    void portalRequiresGmail() throws Exception {
+        assertEquals(400, call(post(BASE + "/auth/register"), null, Map.of(
+            "name", "Lector", "email", "test@example.org", "password", PASSWORD)).getStatus());
     }
 
     @Test
@@ -314,7 +341,7 @@ class BackendIntegrationTest {
     }
 
     private static String email() {
-        return UUID.randomUUID() + "@example.test";
+        return UUID.randomUUID() + "@gmail.com";
     }
 
     private static Email findMail(String email, String subject) {
