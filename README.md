@@ -27,7 +27,21 @@ El perfil `dev` permite cookies en HTTP local y usa `ddl-auto=update`. La config
 
 Para una rama de desarrollo de Neon, configura `DATABASE_URL` como `jdbc:postgresql://HOST/BASE?sslmode=require` y rellena usuario y contraseña por separado. Utiliza el host directo de Neon para las migraciones. La migración `V1__superlibrary.sql` crea el esquema inicial de una base vacía.
 
-La versión original del repositorio podía haber creado ya una tabla `users` con Hibernate. Si es tu caso, haz una copia de seguridad, verifica que esa tabla coincide con el modelo del commit inicial y comprueba que no haya correos duplicados al aplicar `lower(email)`. Arranca una vez con `DATABASE_ADOPT_LEGACY=true` en una rama de Neon para probar la adopción. Flyway registra la versión base 0 y aplica V1, que conserva las filas y añade los campos de verificación y auditoría de fechas. Retira esa variable después de la adopción.
+#### Si aparece `Found non-empty schema(s) "public" but no schema history table`
+
+Flyway ha encontrado objetos en una base sin historial de migraciones. Mantén `DATABASE_ADOPT_LEGACY=false` para bases nuevas. Si quieres comenzar desde cero, usa una base vacía independiente.
+
+Para conservar usuarios de la versión inicial, haz una copia de seguridad y prueba primero en una rama de Neon creada a partir de tus datos. En **Connect**, desactiva el pooling y usa el host directo de esa rama en tu `.env`. Conserva las credenciales correspondientes y configura `JWT_SECRET` antes de arrancar.
+
+1. Ejecuta las consultas de [comprobación](scripts/check-legacy.sql) en esa misma base. El esquema original solo tenía la tabla `users` con `id, name, email, password, role, enabled, created_at` y sin correos duplicados al aplicar `lower(email)`. Compara los tipos con el inicio de [V1](src/main/resources/db/migration/V1__superlibrary.sql).
+2. Si ya existen `email_verified`, `updated_at`, otras tablas o índices de V1, o hay duplicados, revisa las diferencias antes de migrar. V1 añade columnas y crea índices y tablas.
+3. Si coincide, ejecuta una vez desde la raíz del proyecto en Linux o macOS.
+
+   ```bash
+   DATABASE_ADOPT_LEGACY=true ./mvnw spring-boot:run
+   ```
+
+4. Comprueba que Flyway registró la versión base 0 y aplicó V1, y verifica los usuarios conservados. Reinicia con `./mvnw spring-boot:run`. El valor temporal solo se aplica al primer comando. Repite en la base de destino únicamente después de validar la copia.
 
 ### Correo y primer administrador
 
