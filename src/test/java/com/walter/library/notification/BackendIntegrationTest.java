@@ -18,6 +18,8 @@ import java.util.stream.IntStream;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import com.walter.library.catalog.CatalogService;
+import com.walter.library.catalog.CatalogBook;
+import com.walter.library.catalog.Provider;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -87,6 +89,8 @@ class BackendIntegrationTest {
         assertEquals(403, call(post(path), reader, bonus).getStatus());
         assertEquals(201, call(post(path), admin, bonus).getStatus());
         assertEquals(1, body(call(get(BASE + "/conversations"), reader, null)).path("items").size());
+        doReturn(new CatalogBook(Provider.GUTENDEX, "1", null, "Lectura de prueba", "Autor",
+            null, null, null, true)).when(catalog).detail(Provider.GUTENDEX, "1");
         var response = call(post(BASE + "/loans"), reader, Map.of("provider", "GUTENDEX",
             "externalId", "1", "dueDate", Instant.now().plus(7, ChronoUnit.DAYS).toString()));
         assertEquals(201, response.getStatus());
