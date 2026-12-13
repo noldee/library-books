@@ -1,6 +1,7 @@
 package com.walter.library.catalog;
 
 import com.walter.library.common.Pages;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -12,6 +13,7 @@ class CatalogController {
         this.catalog = catalog;
     }
 
+    @Operation(summary = "Buscar libros en Open Library o Gutendex", tags = "Catálogo")
     @GetMapping("/search")
     Pages<CatalogBook> search(@RequestParam String q, @RequestParam(defaultValue = "open-library") String provider,
                              @RequestParam(defaultValue = "all") String field,
@@ -19,6 +21,7 @@ class CatalogController {
         return catalog.search(Provider.parse(provider), q, field, page, size);
     }
 
+    @Operation(summary = "Consultar un libro por proveedor e identificador externo", tags = "Catálogo")
     @GetMapping("/{provider}/{id}")
     CatalogBook detail(@PathVariable String provider, @PathVariable String id) {
         return catalog.detail(Provider.parse(provider), id);
