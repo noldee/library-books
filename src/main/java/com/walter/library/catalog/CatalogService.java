@@ -86,9 +86,11 @@ public class CatalogService {
             if (!usPublicDomain && !allowedIds.isEmpty() && allowedIds.size() <= 100) {
                 search.queryParam("ids", String.join(",", allowedIds));
             }
-            URI uri = search
-                .queryParam("search", "{query}").queryParam("page", providerPage + 1)
-                .encode().buildAndExpand(query).toUri();
+            if (!query.isBlank()) {
+                search.queryParam("search", "{query}");
+            }
+            URI uri = search.queryParam("page", providerPage + 1)
+                .encode().buildAndExpand(query.strip()).toUri();
             JsonNode result = get(uri, true);
             if (result == null) {
                 break;
