@@ -1,7 +1,7 @@
 FROM eclipse-temurin:21-jdk AS build
 RUN --mount=type=bind,target=/project \
     --mount=type=secret,id=maven_settings,target=/root/.m2/settings.xml \
-    --mount=type=cache,target=/root/.m2/repository \
+    --mount=type=cache,target=/root/.m2,sharing=locked \
     mkdir /src && cp -R /project/.mvn /project/mvnw /project/pom.xml /project/src /src/ \
     && cd /src && ./mvnw -B -ntp -DskipTests package
 
